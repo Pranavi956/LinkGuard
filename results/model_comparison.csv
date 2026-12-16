@@ -1,0 +1,5 @@
+model,accuracy,Safe_precision,Safe_recall,Safe_f1,Phishing_precision,Phishing_recall,Phishing_f1,Malware_precision,Malware_recall,Malware_f1,macro_f1
+Random Forest,0.6657,0.6118,0.6584,0.6343,0.7542,0.4636,0.5742,0.6692,0.8716,0.7571,0.6552
+CNN,0.778,0.6811,0.8567,0.7589,0.7964,0.6024,0.686,0.8882,0.8718,0.8799,0.7749
+LSTM,0.7494,0.6465,0.8436,0.732,0.8171,0.5174,0.6336,0.8366,0.8831,0.8592,0.7416
+CNN+LSTM,0.7436,0.6575,0.7842,0.7153,0.788,0.564,0.6574,0.8094,0.8796,0.843,0.7386
