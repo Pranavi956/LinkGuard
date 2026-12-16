@@ -8,6 +8,7 @@
   --color-safe: #16a34a;
   --color-phishing: #ea580c;
   --color-malware: #dc2626;
+  --color-unsure: #b45309;
 }
 
 html, body, #root { min-height: 100%; }

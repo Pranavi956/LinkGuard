@@ -1,44 +1,59 @@
-import { useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { AnimatePresence, motion } from "motion/react"
-import { Loader2, SendHorizontal, ShieldAlert, ShieldCheck, Sparkles, Bug, X } from "lucide-react"
+import { Loader2, SendHorizontal, ShieldAlert, ShieldCheck, ShieldQuestion, Sparkles, Bug, X } from "lucide-react"
+import SloshGauge from "./SloshGauge"
 
 // ---------------------------------------------------------------- data
 type ClassName = "Safe" | "Phishing" | "Malware domain"
+type Label = ClassName | "Not sure"
 
 type Result = {
   text: string
-  label: ClassName
+  label: Label
+  reason: string // why the answer is "Not sure" (empty otherwise)
   confidence: number
   probabilities: Record<ClassName, number>
+  parts: { text: string; score: number }[] // the link split into words; score > 0 = looked suspicious
 }
 
-// How each class looks in the result card
-const CLASSES: Record<ClassName, { color: string; tint: string; icon: typeof ShieldCheck; text: string }> = {
+// How each answer looks in the result card
+const LABELS: Record<Label, { color: string; tint: string; mark: string; icon: typeof ShieldCheck; text: string }> = {
   Safe: {
     color: "text-safe",
     tint: "bg-green-50 ring-green-200",
+    mark: "bg-safe",
     icon: ShieldCheck,
     text: "This looks like a normal website.",
   },
   Phishing: {
     color: "text-phishing",
     tint: "bg-orange-50 ring-orange-200",
+    mark: "bg-phishing",
     icon: ShieldAlert,
     text: "This looks like a fake page built to steal passwords or OTPs.",
   },
   "Malware domain": {
     color: "text-malware",
     tint: "bg-red-50 ring-red-200",
+    mark: "bg-malware",
     icon: Bug,
     text: "This looks like a machine-made name an infected computer uses to call its attacker.",
   },
+  "Not sure": {
+    color: "text-unsure",
+    tint: "bg-amber-50 ring-amber-200",
+    mark: "bg-unsure",
+    icon: ShieldQuestion,
+    text: "LinkGuard can't tell from the text alone. It isn't calling this phishing, but check it yourself before typing any details.",
+  },
 }
 
-const BAR_COLORS: Record<ClassName, string> = {
-  Safe: "bg-safe",
-  Phishing: "bg-phishing",
-  "Malware domain": "bg-malware",
-}
+// Liquid colour of each probability gauge (same as the --color-* tokens in index.css)
+const GAUGES: { name: ClassName; color: string }[] = [
+  { name: "Safe", color: "#16a34a" },
+  { name: "Phishing", color: "#ea580c" },
+  { name: "Malware domain", color: "#dc2626" },
+]
 
 // 5 example inputs (plain text only, never opened)
 const EXAMPLES = [
@@ -76,9 +91,43 @@ function RoundButton({ label, onClick, children }: { label: string; onClick: () 
   )
 }
 
+// The link, with the words that looked suspicious highlighted
+function HighlightedLink({ result }: { result: Result }) {
+  const mark = LABELS[result.label].mark
+  const anyMarked = result.parts.some((part) => part.score > 0)
+  return (
+    <div className="mt-4">
+      <p className="break-all rounded-xl bg-slate-50 px-4 py-3 font-mono text-[15px] leading-8 text-slate-700 ring-1 ring-slate-200">
+        {result.parts.map((part, i) =>
+          part.score > 0 ? (
+            <mark
+              key={i}
+              title="This part made the link look suspicious"
+              className={`rounded-md px-1 py-0.5 text-white ${mark}`}
+            >
+              {part.text}
+            </mark>
+          ) : (
+            <span key={i}>{part.text}</span>
+          ),
+        )}
+      </p>
+      {anyMarked && <p className="mt-1.5 text-xs text-slate-500">Highlighted: the parts that made the link look suspicious.</p>}
+    </div>
+  )
+}
+
 function ResultCard({ result }: { result: Result }) {
-  const c = CLASSES[result.label]
+  const c = LABELS[result.label]
   const Icon = c.icon
+
+  // Start the gauges empty, then fill them so the liquid sloshes up
+  const [filled, setFilled] = useState(false)
+  useEffect(() => {
+    const timer = setTimeout(() => setFilled(true), 150)
+    return () => clearTimeout(timer)
+  }, [])
+
   return (
     <motion.section
       key={result.text}
@@ -92,29 +141,31 @@ function ResultCard({ result }: { result: Result }) {
       <div className={`inline-flex items-center gap-2 rounded-full px-4 py-1.5 ring-1 ${c.tint}`}>
         <Icon className={`size-5 ${c.color}`} strokeWidth={2.2} />
         <span className={`text-lg font-bold ${c.color}`}>{result.label}</span>
-        <span className={`text-sm font-medium ${c.color}`}>· {Math.round(result.confidence * 100)}% confident</span>
+        {result.label !== "Not sure" && (
+          <span className={`text-sm font-medium ${c.color}`}>· {Math.round(result.confidence * 100)}% confident</span>
+        )}
       </div>
       <p className="mt-3 text-slate-600">{c.text}</p>
-      <p className="mt-3 break-all rounded-lg bg-slate-100 px-3 py-2 font-mono text-sm text-slate-700">{result.text}</p>
+      {result.reason && <p className="mt-1 text-sm text-slate-500">{result.reason}</p>}
 
-      <div className="mt-5 space-y-3">
-        {(Object.keys(CLASSES) as ClassName[]).map((name, i) => {
-          const p = result.probabilities[name]
-          return (
-            <div key={name} className="grid grid-cols-[8.5rem_1fr_3rem] items-center gap-3 text-sm">
-              <span className="text-slate-700">{name}</span>
-              <div className="h-2.5 overflow-hidden rounded-full bg-slate-200">
-                <motion.div
-                  className={`h-full rounded-full ${BAR_COLORS[name]}`}
-                  initial={{ width: 0 }}
-                  animate={{ width: `${p * 100}%` }}
-                  transition={{ duration: 0.7, delay: 0.1 + i * 0.08, ease: "easeOut" }}
-                />
-              </div>
-              <span className="text-right tabular-nums text-slate-700">{Math.round(p * 100)}%</span>
-            </div>
-          )
-        })}
+      <HighlightedLink result={result} />
+
+      {/* One sloshing tank per class (CNN+LSTM probabilities) */}
+      <div className="mt-6 flex flex-wrap justify-center gap-6 sm:gap-10">
+        {GAUGES.map((g) => (
+          <div key={g.name} className="flex flex-col items-center gap-2">
+            <SloshGauge
+              value={filled ? Math.round(result.probabilities[g.name] * 100) : 0}
+              liquidColor={g.color}
+              glassColor="#eef2f7"
+              width={96}
+              height={170}
+              radius={22}
+              ariaLabel={`${g.name} probability`}
+            />
+            <span className="text-sm font-medium text-slate-700">{g.name}</span>
+          </div>
+        ))}
       </div>
     </motion.section>
   )
@@ -256,7 +307,7 @@ export default function App() {
         </AnimatePresence>
 
         <footer className="mt-auto pt-12 text-center text-sm text-slate-500">
-          CNN + LSTM model · reads the link text only · it can make mistakes, so stay careful with links you don’t trust
+          CNN + LSTM model, with a CNN as a second opinion · reads the link text only · it can make mistakes, so stay careful with links you don’t trust
         </footer>
       </main>
     </>
