@@ -1,0 +1,11 @@
+pandas
+numpy
+scikit-learn
+tensorflow
+matplotlib
+seaborn
+ucimlrepo
+tldextract
+fastapi
+uvicorn
+jupyter
